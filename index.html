@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-title" content="LeseLea" />
+    <title>LeseLea Scanner-Test</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  </head>
+  <body>
+    <h1>LeseLea Scanner-Test</h1>
+    <div id="view">
+      <video id="video" playsinline muted></video>
+      <div id="frame"></div>
+    </div>
+    <p id="status" role="status">Tippe auf „Scannen“ und erlaube den Zugriff auf die Kamera.</p>
+    <div id="result" aria-live="polite"></div>
+    <button id="toggle" type="button">Scannen</button>
+    <button id="rotate" type="button" hidden>Bild steht schief? Drehen</button>
+    <details>
+      <summary>Technische Angaben</summary>
+      <p id="info"></p>
+    </details>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
