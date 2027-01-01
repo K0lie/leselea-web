@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
-import { deleteBook, fetchNote, saveNote, updateBook } from "../api";
-import type { Book } from "../types";
-import { Cover, problem, RatingInput, seriesText, StatusInput } from "../ui";
+import { completeEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
+import type { Book, PrivateDetails } from "../types";
+import { BookFacts, Cover, LanguageTag, problem, RatingInput, seriesText, StatusInput } from "../ui";
 import { BookForm } from "./form";
 
 export function BookPage(props: {
@@ -10,8 +10,13 @@ export function BookPage(props: {
   onDelete: (id: string) => void;
 }) {
   const { book } = props;
-  const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "dates" | "details" | "delete">("view");
   const [error, setError] = useState("");
+  const [mine, setMine] = useState<PrivateDetails | null>(null);
+
+  useEffect(() => {
+    if (book) fetchPrivate(book.id).then(setMine, (cause) => setError(problem(cause)));
+  }, [book?.id]);
 
   if (!book) {
     return (
@@ -23,35 +28,33 @@ export function BookPage(props: {
     );
   }
 
-  async function change(changes: Partial<Book>) {
+  async function attempt(action: () => Promise<void>) {
     setError("");
     try {
-      props.onChange(await updateBook(book!.id, changes));
+      await action();
     } catch (cause) {
       setError(problem(cause));
     }
   }
+  const change = (changes: Partial<Pick<Book, "status" | "rating">>) =>
+    attempt(async () => props.onChange(await updateEntry(book.id, changes)));
 
-  async function remove() {
-    setError("");
-    try {
-      await deleteBook(book!.id);
-      props.onDelete(book!.id);
-      location.replace("#/");
-    } catch (cause) {
-      setError(problem(cause));
-    }
-  }
-
-  if (mode === "edit") {
+  if (mode === "details") {
+    const typed = book.source === "manual";
     return (
       <>
-        <h1>Buch bearbeiten</h1>
+        <h1>{typed ? "Buchdaten korrigieren" : "Buchdaten ergänzen"}</h1>
+        <p class="hint">
+          {typed
+            ? "Diese Angaben gelten für alle, die dieses Buch im Regal haben."
+            : "Du kannst leere Felder ausfüllen. Das gilt für alle, die dieses Buch im Regal haben."}
+        </p>
         <BookForm
           book={book}
-          action="Änderungen speichern"
+          action="Buchdaten speichern"
+          gapsOnly={!typed}
           onSave={async (data) => {
-            props.onChange(await updateBook(book.id, data));
+            props.onChange(await completeEdition(book, data));
             setMode("view");
           }}
           onCancel={() => setMode("view")}
@@ -60,12 +63,9 @@ export function BookPage(props: {
     );
   }
 
-  const details = [
-    book.publisher,
-    book.published_year,
-    book.pages && `${book.pages} Seiten`,
-    book.isbn && `ISBN ${book.isbn}`,
-  ].filter(Boolean);
+  const hasGaps =
+    !book.authors.length || !book.series || !book.series_number || !book.publisher ||
+    !book.published_year || !book.pages || !book.language || book.price_eur === null;
 
   return (
     <>
@@ -73,7 +73,7 @@ export function BookPage(props: {
       <div class="bookhead">
         <Cover book={book} large />
         <div>
-          <h1>{book.title}</h1>
+          <h1>{book.title} <LanguageTag language={book.language} /></h1>
           {book.authors.length > 0 && <p>{book.authors.join(", ")}</p>}
           {book.series && <p class="hint">{seriesText(book)}</p>}
         </div>
@@ -81,45 +81,125 @@ export function BookPage(props: {
       {error && <p class="error" role="alert">{error}</p>}
       <StatusInput value={book.status} onChange={(status) => void change({ status })} />
       <RatingInput value={book.rating} onChange={(rating) => void change({ rating })} />
-      <Note bookId={book.id} />
-      <p class="hint">{details.join(" · ")}</p>
+      {mine && mode === "dates" ? (
+        <Dates
+          book={book}
+          mine={mine}
+          onSaved={(next) => {
+            setMine(next);
+            setMode("view");
+          }}
+          onCancel={() => setMode("view")}
+        />
+      ) : (
+        mine && (
+          <div class="dates">
+            <p>{readingTime(mine)}</p>
+            <button type="button" onClick={() => setMode("dates")}>Lesedaten bearbeiten</button>
+          </div>
+        )
+      )}
+      {mine && <Note bookId={book.id} initial={mine.note} onSaved={(note) => setMine((now) => now && { ...now, note })} />}
+      <BookFacts book={book} />
       {mode === "delete" ? (
         <div class="callout">
-          <p>„{book.title}“ mit Bewertung und Notiz löschen? Das lässt sich nicht rückgängig machen.</p>
-          <button type="button" class="danger" onClick={() => void remove()}>Buch löschen</button>
+          <p>„{book.title}“ mit Bewertung, Lesedaten und Notiz aus deinem Regal löschen? Das lässt sich nicht rückgängig machen.</p>
+          <button
+            type="button"
+            class="danger"
+            onClick={() =>
+              void attempt(async () => {
+                await removeFromLibrary(book.id);
+                props.onDelete(book.id);
+                location.replace("#/");
+              })
+            }
+          >
+            Buch löschen
+          </button>
           <button type="button" onClick={() => setMode("view")}>Behalten</button>
         </div>
       ) : (
-        <div class="pair even">
-          <button type="button" onClick={() => setMode("edit")}>Bearbeiten</button>
-          <button type="button" onClick={() => setMode("delete")}>Löschen</button>
-        </div>
+        <>
+          {(book.source === "manual" || hasGaps) && (
+            <button type="button" onClick={() => setMode("details")}>
+              {book.source === "manual" ? "Buchdaten korrigieren" : "Fehlende Buchdaten ergänzen"}
+            </button>
+          )}
+          <button type="button" onClick={() => setMode("delete")}>Aus dem Regal löschen</button>
+        </>
       )}
     </>
   );
 }
 
-function Note({ bookId }: { bookId: string }) {
-  const [saved, setSaved] = useState<string | null>(null);
-  const [text, setText] = useState("");
+function readingTime({ started_on, finished_on }: PrivateDetails): string {
+  // Noon keeps the day the same in every time zone.
+  const day = (date: string) => new Date(`${date}T12:00`).toLocaleDateString("de-DE");
+  if (started_on && finished_on) return `Gelesen vom ${day(started_on)} bis ${day(finished_on)}`;
+  if (started_on) return `Begonnen am ${day(started_on)}`;
+  if (finished_on) return `Beendet am ${day(finished_on)}`;
+  return "Noch keine Lesedaten eingetragen.";
+}
+
+function Dates(props: {
+  book: Book;
+  mine: PrivateDetails;
+  onSaved: (mine: PrivateDetails) => void;
+  onCancel: () => void;
+}) {
+  const [error, setError] = useState("");
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget as HTMLFormElement);
+    const dates = {
+      started_on: String(form.get("started_on")) || null,
+      finished_on: String(form.get("finished_on")) || null,
+    };
+    if (dates.started_on && dates.finished_on && dates.finished_on < dates.started_on) {
+      setError("Das Ende liegt vor dem Beginn.");
+      return;
+    }
+    setError("");
+    try {
+      await savePrivate(props.book.id, dates);
+      props.onSaved({ ...props.mine, ...dates });
+    } catch (cause) {
+      setError(problem(cause));
+    }
+  }
+
+  return (
+    <form class="callout" onSubmit={submit}>
+      <div class="pair even">
+        <label>Begonnen am<input name="started_on" type="date" defaultValue={props.mine.started_on ?? ""} /></label>
+        <label>Beendet am<input name="finished_on" type="date" defaultValue={props.mine.finished_on ?? ""} /></label>
+      </div>
+      <p class="hint">Nur für dich sichtbar.</p>
+      {error && <p class="error" role="alert">{error}</p>}
+      <button class="primary">Lesedaten speichern</button>
+      <button type="button" onClick={props.onCancel}>Abbrechen</button>
+    </form>
+  );
+}
+
+function Note({ bookId, initial, onSaved }: {
+  bookId: string;
+  initial: string;
+  onSaved: (note: string) => void;
+}) {
+  const [saved, setSaved] = useState(initial);
+  const [text, setText] = useState(initial);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    fetchNote(bookId).then(
-      (body) => {
-        setSaved(body);
-        setText(body);
-      },
-      (cause) => setMessage(problem(cause)),
-    );
-  }, [bookId]);
-
   async function save() {
-    const body = text;
+    const note = text;
     setMessage("Wird gespeichert …");
     try {
-      await saveNote(bookId, body);
-      setSaved(body);
+      await savePrivate(bookId, { note });
+      setSaved(note);
+      onSaved(note);
       setMessage("Gespeichert.");
     } catch (cause) {
       setMessage(problem(cause));
@@ -133,8 +213,6 @@ function Note({ bookId }: { bookId: string }) {
         <textarea
           rows={5}
           maxLength={10000}
-          // Not editable until loaded, so an existing note can't be overwritten.
-          disabled={saved === null}
           value={text}
           onInput={(event) => {
             setText(event.currentTarget.value);
@@ -142,7 +220,7 @@ function Note({ bookId }: { bookId: string }) {
           }}
         />
       </label>
-      {saved !== null && text !== saved && (
+      {text !== saved && (
         <button type="button" class="primary" onClick={() => void save()}>Notiz speichern</button>
       )}
       <p class="hint" role="status">{message}</p>

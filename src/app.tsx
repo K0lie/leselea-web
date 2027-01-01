@@ -1,6 +1,7 @@
 import type { Session } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "preact/hooks";
-import { configured, fetchBooks, fetchProfiles, supabase } from "./api";
+import { completeEdition, configured, fetchBooks, fetchProfiles, supabase } from "./api";
+import { lookupBook } from "./lookup";
 import { AccountPage } from "./pages/account";
 import { AddPage } from "./pages/add";
 import { BookPage } from "./pages/book";
@@ -59,6 +60,29 @@ function Library({ userId }: { userId: string }) {
 
   useEffect(() => void load(), [load]);
 
+  // Books from before the shared table have no language or price yet.
+  const loaded = books !== null;
+  useEffect(() => {
+    const incomplete = (books ?? []).filter((b) => b.isbn && b.source === "lookup" && !b.language);
+    void (async () => {
+      for (const book of incomplete) {
+        try {
+          const result = await lookupBook(book.isbn!);
+          if (result.kind === "found") put(await completeEdition(book, result.book));
+        } catch {
+          return; // Tried again the next time the app opens.
+        }
+      }
+    })();
+  }, [loaded]);
+
+  function put(book: Book) {
+    setBooks((all) => {
+      const others = (all ?? []).filter((other) => other.id !== book.id);
+      return [book, ...others];
+    });
+  }
+
   if (error) {
     return (
       <Notice>
@@ -70,8 +94,6 @@ function Library({ userId }: { userId: string }) {
   const me = profiles.find((profile) => profile.id === userId);
   if (!books || !me) return <Notice>Deine Bücher werden geladen …</Notice>;
 
-  const put = (book: Book) =>
-    setBooks((all) => [book, ...(all ?? []).filter((other) => other.id !== book.id)]);
   const remove = (id: string) => setBooks((all) => (all ?? []).filter((book) => book.id !== id));
 
   const [page = "", id = ""] = route;

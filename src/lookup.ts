@@ -18,6 +18,8 @@ export function emptyBook(isbn: string | null): BookData {
     publisher: null,
     published_year: null,
     pages: null,
+    language: null,
+    price_eur: null,
     cover_url: null,
   };
 }
@@ -41,11 +43,14 @@ export function mergeBooks(a: BookData | null, b: BookData | null): BookData | n
     isbn: a.isbn ?? b.isbn,
     title: a.title || b.title,
     authors: a.authors.length ? a.authors : b.authors,
+    // Name and number must come from the same source to fit together.
     series: a.series ?? b.series,
-    series_number: a.series_number ?? b.series_number,
+    series_number: a.series ? a.series_number : b.series_number,
     publisher: a.publisher ?? b.publisher,
     published_year: a.published_year ?? b.published_year,
     pages: a.pages ?? b.pages,
+    language: a.language ?? b.language,
+    price_eur: a.price_eur ?? b.price_eur,
     cover_url: a.cover_url ?? b.cover_url,
   };
 }
@@ -69,7 +74,7 @@ async function fetchDnb(isbn: string): Promise<BookData | null> {
 }
 
 async function fetchOpenLibrary(isbn: string): Promise<BookData | null> {
-  const query = new URLSearchParams({ bibkeys: `ISBN:${isbn}`, format: "json", jscmd: "data" });
+  const query = new URLSearchParams({ bibkeys: `ISBN:${isbn}`, format: "json", jscmd: "details" });
   const response = await get(`https://openlibrary.org/api/books?${query}`);
   return parseOpenLibrary(await response.json(), isbn);
 }
@@ -120,6 +125,8 @@ export function parseDnb(xml: string, isbn: string): BookData | null {
       fields(record, "300").map((f) => sub(f, "a")).find(Boolean) ?? null,
       /\d+(?=\]?\s*(S\.|Seiten|pages|p\.))/,
     ),
+    language: fields(record, "041").map((f) => sub(f, "a")).find(Boolean) ?? null,
+    price_eur: germanPrice(fields(record, "020").map((f) => sub(f, "c"))),
   };
 }
 
@@ -132,6 +139,12 @@ function fields(record: Element, tag: string): Element[] {
 function sub(field: Element, code: string): string | null {
   const found = [...field.children].find((child) => child.getAttribute("code") === code);
   return clean(found?.textContent ?? "") || null;
+}
+
+/** Reads "Festeinband : EUR 16.99 (DE), EUR 17.50 (AT)" as 16.99. */
+function germanPrice(texts: (string | null)[]): number | null {
+  const match = texts.join(" ").match(/EUR\s*(\d+)(?:[.,](\d{2}))?\s*\(DE\)/);
+  return match ? Number(`${match[1]}.${match[2] ?? "00"}`) : null;
 }
 
 function authorsOf(record: Element): string[] {
@@ -153,39 +166,61 @@ function seriesOf(
     series: name,
     series_number: firstNumber(number)?.toString() ?? null,
   });
-  const byAuthor = fields(record, "800").find((field) => sub(field, "t"));
+  const byAuthor = fields(record, "800").find((field) => {
+    const name = sub(field, "t");
+    // Some entries read "Der ... Band der Tintenwelt-Reihe".
+    return name && !name.includes("...");
+  });
   if (byAuthor) return pick(sub(byAuthor, "t"), sub(byAuthor, "v"));
   if (multiVolume) return pick(multiVolume.name, multiVolume.number);
-  // Publishers' own lists (dtv 71566, "Hobbit Presse") have no or very high numbers.
+  // Publishers also list their own imprints here ("dtv 71566", "Piper Fantasy").
+  // A real series has a low volume number or shares a word with the title.
+  const title = fields(record, "245").map((field) => sub(field, "a")).join(" ").toLowerCase();
   const other = fields(record, "490").find((field) => {
     const number = firstNumber(sub(field, "v"));
-    return number !== null && number < 100;
+    if (number !== null) return number < 100;
+    const words = sub(field, "a")?.toLowerCase().match(/\p{L}{5,}/gu) ?? [];
+    return words.some((word) => title.includes(word));
   });
   return other ? pick(sub(other, "a"), sub(other, "v")) : pick(null, null);
 }
 
-interface OpenLibraryBook {
+interface OpenLibraryDetails {
   title?: string;
   authors?: { name: string }[];
-  publishers?: { name: string }[];
+  publishers?: string[];
   publish_date?: string;
   number_of_pages?: number;
-  cover?: { medium?: string };
+  languages?: { key: string }[];
+  series?: string[];
+  covers?: number[];
 }
 
 export function parseOpenLibrary(
-  json: Record<string, OpenLibraryBook>,
+  json: Record<string, { details?: OpenLibraryDetails }>,
   isbn: string,
 ): BookData | null {
-  const book = json[`ISBN:${isbn}`];
+  const book = json[`ISBN:${isbn}`]?.details;
   if (!book?.title) return null;
+  // For example "The Empyrean (#1)" or "Discworld, 5".
+  const series = book.series?.[0]?.match(/^(.*?)(?:[\s,;(]*(?:#|vol\.?|book|bk\.?)?\s*(\d{1,2})\)?)?$/i);
+  const cover = book.covers?.find((id) => id > 0);
   return {
     ...emptyBook(isbn),
     title: clean(book.title),
     authors: (book.authors ?? []).map((author) => tidyName(author.name)),
-    publisher: book.publishers?.[0]?.name ?? null,
+    series: (series && clean(series[1])) || null,
+    series_number: series?.[2] ?? null,
+    publisher: book.publishers?.[0] ?? null,
     published_year: firstNumber(book.publish_date ?? null, /\d{4}/),
     pages: book.number_of_pages || null,
-    cover_url: book.cover?.medium?.replace(/^http:/, "https:") ?? null,
+    language: book.languages?.[0]?.key.match(/[a-z]{3}$/)?.[0] ?? languageOf(isbn),
+    cover_url: cover ? `https://covers.openlibrary.org/b/id/${cover}-M.jpg` : null,
   };
+}
+
+/** The digits after 978 name the language area the ISBN was issued in. */
+function languageOf(isbn: string): string | null {
+  if (/^978[01]/.test(isbn) || isbn.startsWith("9798")) return "eng";
+  return isbn.startsWith("9783") ? "ger" : null;
 }

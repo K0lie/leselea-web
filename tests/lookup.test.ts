@@ -15,6 +15,8 @@ test("reads a real DNB record with its series", () => {
     publisher: "Carlsen",
     published_year: 2018,
     pages: 334,
+    language: "ger",
+    price_eur: 16.99,
     cover_url: null,
   });
 });
@@ -26,6 +28,7 @@ test("ignores translators, related works and the publisher's own numbering", () 
     authors: ["J. R. R. Tolkien"],
     series: null,
     pages: 397,
+    price_eur: 8.95,
   });
 });
 
@@ -54,4 +57,35 @@ test("adds the Open Library cover and spells authors the same way", () => {
   expect(merged?.pages).toBe(397);
   expect(merged?.cover_url).toMatch(/^https:\/\/covers\.openlibrary\.org\//);
   expect(parseOpenLibrary({}, isbn)).toBeNull();
+});
+
+test("reads language and series of an English edition", () => {
+  const isbn = "9781649374042";
+  expect(parseOpenLibrary(JSON.parse(fixture("ol-fourth-wing.json")), isbn)).toMatchObject({
+    title: "Fourth Wing",
+    language: "eng",
+    series: "The Empyrean",
+    series_number: "1",
+  });
+  const series = (name: string) => {
+    const book = parseOpenLibrary({ [`ISBN:${isbn}`]: { details: { title: "T", series: [name] } } }, isbn);
+    return [book?.language, book?.series, book?.series_number];
+  };
+  expect(series("Discworld, 5")).toEqual(["eng", "Discworld", "5"]);
+  expect(series("Hunger Games Series")).toEqual(["eng", "Hunger Games Series", null]);
+});
+
+test("tells a real series from a publisher's imprint", () => {
+  const series = (title: string, name: string, volume = "") =>
+    parseDnb(
+      `<r xmlns="http://www.loc.gov/MARC21/slim"><record>
+        <datafield tag="245"><subfield code="a">${title}</subfield></datafield>
+        <datafield tag="490"><subfield code="a">${name}</subfield><subfield code="v">${volume}</subfield></datafield>
+      </record></r>`,
+      "9783551557414",
+    )?.series;
+  expect(series("Die Tribute von Panem X. Der Tag bricht an", "Die Tribute von Panem")).toBe("Die Tribute von Panem");
+  expect(series("Skandar und der letzte Widerstand", "Skandar", "5")).toBe("Skandar");
+  expect(series("Helle Barden", "Goldmann", "48687")).toBeNull();
+  expect(series("Die staubsaugende Schreckschraube", "Piper Fantasy")).toBeNull();
 });

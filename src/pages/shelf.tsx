@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
 import { arrange, SORT_LABELS, type SortKey } from "../shelf";
 import { STATUS_LABELS, type Book, type Status } from "../types";
-import { Cover, seriesText, Stars } from "../ui";
+import { Cover, LanguageTag, seriesText, Stars } from "../ui";
 import { waitingIsbns } from "../waiting";
 
 const SORT_KEY = "leselea.sort";
@@ -96,7 +96,7 @@ function Row({ book }: { book: Book }) {
     <>
       <Cover book={book} />
       <span class="about">
-        <strong>{book.title}</strong>
+        <strong>{book.title} <LanguageTag language={book.language} /></strong>
         {book.authors.length > 0 && <span>{book.authors.join(", ")}</span>}
         {book.series && <span class="hint">{seriesText(book)}</span>}
         <span class="hint">{STATUS_LABELS[book.status]}</span>

@@ -3,8 +3,8 @@ import { arrange } from "../src/shelf";
 import type { Book } from "../src/types";
 
 const book = (title: string, more: Partial<Book> = {}): Book => ({
-  id: title, owner_id: "me", isbn: null, title, authors: [], series: null, series_number: null,
-  publisher: null, published_year: null, pages: null, cover_url: null, status: "unread",
+  id: title, edition_id: title, source: "lookup", isbn: null, title, authors: [], series: null, series_number: null,
+  publisher: null, published_year: null, pages: null, language: null, price_eur: null, cover_url: null, status: "unread",
   rating: null, created_at: "2027-01-01", ...more,
 });
 const view = (books: Book[], options: Partial<Parameters<typeof arrange>[1]>) =>

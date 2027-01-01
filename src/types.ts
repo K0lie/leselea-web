@@ -6,7 +6,7 @@ export const STATUS_LABELS: Record<Status, string> = {
   read: "Gelesen",
 };
 
-/** What the book databases can tell us. */
+/** Details of an edition, shared by everyone who owns it. */
 export interface BookData {
   isbn: string | null;
   title: string;
@@ -16,15 +16,29 @@ export interface BookData {
   publisher: string | null;
   published_year: number | null;
   pages: number | null;
+  /** Three-letter code such as "ger" or "eng". */
+  language: string | null;
+  price_eur: number | null;
   cover_url: string | null;
 }
 
+export type Source = "lookup" | "manual";
+
+/** A book in someone's library together with its shared details. */
 export interface Book extends BookData {
   id: string;
-  owner_id: string;
+  edition_id: string;
+  source: Source;
   status: Status;
   rating: number | null;
   created_at: string;
+}
+
+/** Only ever visible to the owner. */
+export interface PrivateDetails {
+  note: string;
+  started_on: string | null;
+  finished_on: string | null;
 }
 
 export interface Profile {

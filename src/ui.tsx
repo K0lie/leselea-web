@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { STATUS_LABELS, type Book, type Status } from "./types";
+import { STATUS_LABELS, type Book, type BookData, type Status } from "./types";
 
 export function Notice({ children }: { children: ComponentChildren }) {
   return <div class="notice" role="status">{children}</div>;
@@ -15,10 +15,14 @@ export function problem(cause: unknown): string {
   return `Das hat nicht geklappt: ${message}`;
 }
 
-export function Cover({ book, large = false }: { book: Book; large?: boolean }) {
+export function Cover(props: {
+  book: Pick<Book, "title" | "cover_url"> & { status?: Status };
+  large?: boolean;
+}) {
+  const { book, large } = props;
   const [broken, setBroken] = useState(false);
   return (
-    <span class={`cover ${large ? "large" : ""} ${book.status}`} aria-hidden="true">
+    <span class={`cover ${large ? "large" : ""} ${book.status ?? ""}`} aria-hidden="true">
       {book.cover_url && !broken ? (
         <img src={book.cover_url} alt="" loading="lazy" onError={() => setBroken(true)} />
       ) : (
@@ -26,6 +30,33 @@ export function Cover({ book, large = false }: { book: Book; large?: boolean }) 
       )}
     </span>
   );
+}
+
+export const LANGUAGES: Record<string, { name: string; tag: string }> = {
+  ger: { name: "Deutsch", tag: "DE" },
+  eng: { name: "Englisch", tag: "EN" },
+  fre: { name: "Französisch", tag: "FR" },
+  spa: { name: "Spanisch", tag: "ES" },
+  ita: { name: "Italienisch", tag: "IT" },
+};
+
+/** Marks books that are not in German. */
+export function LanguageTag({ language }: { language: string | null }) {
+  if (!language || language === "ger") return null;
+  const known = LANGUAGES[language];
+  return <abbr class="language" title={known?.name ?? language}>{known?.tag ?? language.toUpperCase()}</abbr>;
+}
+
+export function BookFacts({ book }: { book: BookData }) {
+  const facts = [
+    book.publisher,
+    book.published_year,
+    book.pages && `${book.pages} Seiten`,
+    book.price_eur !== null &&
+      `Ladenpreis ${book.price_eur.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}`,
+    book.isbn && `ISBN ${book.isbn}`,
+  ].filter(Boolean);
+  return facts.length ? <p class="hint">{facts.join(" · ")}</p> : null;
 }
 
 export function seriesText(book: { series: string | null; series_number: string | null }): string {
