@@ -1,22 +1,22 @@
 :root {
-  --page: #f5efe2;
-  --paper: #fffbf2;
-  --ink: #35291d;
-  --accent: #465a36;
-  --leaf: #465a36;
-  --soft: #ebe3cf;
-  --line: #d8cab0;
-  --muted: #6c5c47;
+  --page: #f3eadb;
+  --paper: #fdf8ef;
+  --ink: #3a2a1e;
+  --accent: #6f4a2f;
+  --leaf: #5a6738;
+  --soft: #e9dcc6;
+  --line: #d5c2a5;
+  --muted: #705c48;
   --ribbon: #d39a35;
   --gold: #8a5d0e;
-  --tip: #f3e0b0;
-  --board: #9a7248;
-  --spine-1: #465a36;
-  --spine-2: #7a5232;
+  --tip: #f1dcab;
+  --board: #8d6440;
+  --spine-1: #6f4a2f;
+  --spine-2: #5a6738;
   --spine-3: #8a4a32;
-  --spine-4: #5f6b3a;
-  --spine-5: #5a4636;
-  --spine-6: #3f5f58;
+  --spine-4: #4d3a2c;
+  --spine-5: #85682c;
+  --spine-6: #465a4c;
   --red: #9c2f22;
   font-family: system-ui, sans-serif;
   line-height: 1.45;
@@ -136,18 +136,18 @@ input:not([type="checkbox"]), select, textarea {
 .cover img, .plain { display: block; width: 100%; height: 100%; border-radius: 0.2rem; object-fit: cover; }
 .plain { padding: 0.35rem; overflow: hidden; background: var(--leaf); color: #fff; font-size: 0.6rem; font-weight: 700; line-height: 1.25; hyphens: auto; overflow-wrap: anywhere; }
 .large .plain { padding: 0.75rem; font-size: 1rem; }
-.reading .plain, .read .plain { padding-right: 32%; }
+.reading .plain, .read .plain { padding-right: 22%; }
 .cover.reading::after, .cover.read::after {
   content: "";
   position: absolute;
   top: 0;
-  right: 12%;
-  width: 16%;
+  right: 10%;
+  width: 9%;
   height: 40%;
   background: var(--ribbon);
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
 }
-.cover.read::after { height: 104%; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 94%, 0 100%); }
+.cover.read::after { height: 104%; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 96%, 0 100%); }
 
 /* Series as spines on a shelf board */
 .series { background: none; min-height: 0; margin: 0; padding: 1rem 0 0.8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; font-weight: 400; }
