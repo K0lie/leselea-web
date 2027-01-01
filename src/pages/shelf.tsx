@@ -109,7 +109,8 @@ function BookItem({ book, linked }: { book: Book; linked: boolean }) {
   );
 }
 
-const SPINE_COLORS = ["#0f1464", "#3f6e46", "#7a2e2b", "#6b4a00", "#4a3a78", "#1f5c70"];
+/** --spine-1 to --spine-6 in style.css. */
+const SPINE_COLORS = 6;
 
 /** A series as book spines. Tapping it lists the books. */
 function SeriesItem({ stack, linked }: { stack: Stack; linked: boolean }) {
@@ -118,7 +119,7 @@ function SeriesItem({ stack, linked }: { stack: Stack; linked: boolean }) {
   return (
     <li>
       <button type="button" class="series" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span class="spines" aria-hidden="true" style={{ "--spine": SPINE_COLORS[hash % SPINE_COLORS.length] }}>
+        <span class="spines" aria-hidden="true" style={{ "--spine": `var(--spine-${(hash % SPINE_COLORS) + 1})` }}>
           {stack.books.map((book) => (
             <span
               key={book.id}
