@@ -1,7 +1,7 @@
-import { useContext, useEffect, useState } from "preact/hooks";
-import { completeEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
+import { useEffect, useState } from "preact/hooks";
+import { correctEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
 import type { Book, PrivateDetails } from "../types";
-import { BookFacts, Cover, LanguageTag, problem, RatingInput, seriesText, ShowPrice, StatusInput } from "../ui";
+import { BookFacts, Cover, LanguageTag, Menu, problem, RatingInput, seriesText, StatusInput } from "../ui";
 import { BookForm } from "./form";
 
 export function BookPage(props: {
@@ -13,7 +13,6 @@ export function BookPage(props: {
   const [mode, setMode] = useState<"view" | "dates" | "details" | "delete">("view");
   const [error, setError] = useState("");
   const [mine, setMine] = useState<PrivateDetails | null>(null);
-  const showPrice = useContext(ShowPrice);
 
   useEffect(() => {
     if (book) fetchPrivate(book.id).then(setMine, (cause) => setError(problem(cause)));
@@ -40,37 +39,55 @@ export function BookPage(props: {
   const change = (changes: Partial<Pick<Book, "status" | "rating">>) =>
     attempt(async () => props.onChange(await updateEntry(book.id, changes)));
 
+  const view = () => setMode("view");
+
   if (mode === "details") {
-    const typed = book.source === "manual";
     return (
       <>
-        <h1>{typed ? "Buchdaten korrigieren" : "Buchdaten ergänzen"}</h1>
-        <p class="hint">
-          {typed
-            ? "Diese Angaben gelten für alle, die dieses Buch im Regal haben."
-            : "Du kannst leere Felder ausfüllen. Das gilt für alle, die dieses Buch im Regal haben."}
-        </p>
+        <h1>Buchdaten bearbeiten</h1>
+        <p class="hint">Änderungen gelten für alle, die dieses Buch im Regal haben.</p>
         <BookForm
           book={book}
           action="Buchdaten speichern"
-          gapsOnly={!typed}
           onSave={async (data) => {
-            props.onChange(await completeEdition(book, data));
-            setMode("view");
+            props.onChange(await correctEdition(book, data));
+            view();
           }}
-          onCancel={() => setMode("view")}
+          onCancel={view}
         />
       </>
     );
   }
 
-  const hasGaps =
-    !book.authors.length || !book.series || !book.series_number || !book.publisher ||
-    !book.published_year || !book.pages || !book.language || (showPrice && book.price_eur === null);
+  if (mode === "dates" && mine) {
+    return (
+      <>
+        <h1>Lesedaten bearbeiten</h1>
+        <p>{book.title}</p>
+        <Dates
+          book={book}
+          mine={mine}
+          onSaved={(next) => {
+            setMine(next);
+            view();
+          }}
+          onCancel={view}
+        />
+      </>
+    );
+  }
 
   return (
     <>
-      <a class="back" href="#/">Zurück zum Regal</a>
+      <div class="topbar">
+        <a class="back" href="#/">Zurück zum Regal</a>
+        <Menu
+          items={[
+            { label: "Lesedaten bearbeiten", onSelect: () => setMode("dates"), disabled: !mine },
+            { label: "Buchdaten bearbeiten", onSelect: () => setMode("details") },
+          ]}
+        />
+      </div>
       <div class="bookhead">
         <Cover book={book} large />
         <div>
@@ -82,24 +99,7 @@ export function BookPage(props: {
       {error && <p class="error" role="alert">{error}</p>}
       <StatusInput value={book.status} onChange={(status) => void change({ status })} />
       <RatingInput value={book.rating} onChange={(rating) => void change({ rating })} />
-      {mine && mode === "dates" ? (
-        <Dates
-          book={book}
-          mine={mine}
-          onSaved={(next) => {
-            setMine(next);
-            setMode("view");
-          }}
-          onCancel={() => setMode("view")}
-        />
-      ) : (
-        mine && (
-          <div class="dates">
-            <p>{readingTime(mine)}</p>
-            <button type="button" onClick={() => setMode("dates")}>Lesedaten bearbeiten</button>
-          </div>
-        )
-      )}
+      {mine && readingTime(mine) && <p>{readingTime(mine)}</p>}
       {mine && <Note bookId={book.id} initial={mine.note} onSaved={(note) => setMine((now) => now && { ...now, note })} />}
       <BookFacts book={book} />
       {mode === "delete" ? (
@@ -118,17 +118,10 @@ export function BookPage(props: {
           >
             Buch löschen
           </button>
-          <button type="button" onClick={() => setMode("view")}>Behalten</button>
+          <button type="button" onClick={view}>Behalten</button>
         </div>
       ) : (
-        <>
-          {(book.source === "manual" || hasGaps) && (
-            <button type="button" onClick={() => setMode("details")}>
-              {book.source === "manual" ? "Buchdaten korrigieren" : "Fehlende Buchdaten ergänzen"}
-            </button>
-          )}
-          <button type="button" onClick={() => setMode("delete")}>Aus dem Regal löschen</button>
-        </>
+        <button type="button" onClick={() => setMode("delete")}>Aus dem Regal löschen</button>
       )}
     </>
   );
@@ -140,7 +133,7 @@ function readingTime({ started_on, finished_on }: PrivateDetails): string {
   if (started_on && finished_on) return `Gelesen vom ${day(started_on)} bis ${day(finished_on)}`;
   if (started_on) return `Begonnen am ${day(started_on)}`;
   if (finished_on) return `Beendet am ${day(finished_on)}`;
-  return "Noch keine Lesedaten eingetragen.";
+  return "";
 }
 
 function Dates(props: {

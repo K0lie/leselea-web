@@ -71,7 +71,6 @@ button, .button {
 .primary { background: var(--navy); color: #fff; }
 .danger { background: var(--red); border-color: var(--red); color: #fff; }
 button:disabled { opacity: 0.6; }
-input:disabled, select:disabled { background: var(--soft) !important; opacity: 1; }
 
 form { margin: 1.5rem 0; }
 label { display: block; margin-top: 0.9rem; font-weight: 600; }
@@ -151,7 +150,14 @@ input:not([type="checkbox"]), select, textarea {
 .inside { padding-left: 1rem; border-left: 4px solid var(--line); }
 
 /* Book */
-.back { display: inline-block; padding: 0.5rem 0; margin-bottom: 0.5rem; }
+.topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.back { padding: 0.5rem 0; }
+.menu { position: relative; }
+.menu button { margin: 0; border: 0; }
+.menu > button { display: grid; place-items: center; width: 2.9rem; padding: 0; margin-right: -0.6rem; }
+.choices { position: absolute; z-index: 1; top: 100%; right: -0.3rem; width: max-content; padding: 0.3rem; border: 1px solid var(--line); border-radius: 0.6rem; background: #fff; box-shadow: 0 6px 20px rgb(15 20 100 / 18%); }
+.choices button { text-align: left; }
+.choices button:hover { background: var(--soft); }
 .bookhead { display: flex; gap: 1.1rem; margin-bottom: 1.25rem; }
 .bookhead > div { min-width: 0; }
 .bookhead h1 { font-size: 1.35rem; margin-bottom: 0.5rem; }

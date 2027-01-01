@@ -72,6 +72,12 @@ export async function completeEdition(book: Book, details: BookData): Promise<Bo
   return fetchBook(book.id);
 }
 
+/** Overwrites the shared details, for everyone who has the book. */
+export async function correctEdition(book: Book, details: BookData): Promise<Book> {
+  unwrap(await supabase.rpc("correct_edition", { p_id: book.edition_id, p_edition: details }));
+  return fetchBook(book.id);
+}
+
 export async function updateEntry(
   id: string,
   changes: Partial<Pick<Book, "status" | "rating">>,

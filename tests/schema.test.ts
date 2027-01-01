@@ -28,6 +28,8 @@ const add = (user: string, edition: object) =>
   ).then((rows) => rows[0].id);
 const complete = (user: string, edition: object) =>
   as(user, `select complete_edition(edition_id, '${JSON.stringify(edition)}') from library where owner_id = '${user}'`);
+const correct = (user: string, edition: object) =>
+  as(user, `select correct_edition(edition_id, '${JSON.stringify(edition)}') from library`);
 const share = () => as(ANNA, `update profiles set library_visible = true where id = '${ANNA}'`);
 
 beforeAll(async () => {
@@ -97,11 +99,12 @@ test("others cannot change, delete or annotate a shared library", async () => {
   await expect(
     as(BEN, `select complete_edition(edition_id, '{"series":"x"}') from library`),
   ).rejects.toThrow(/not in your library/);
+  await expect(correct(BEN, { title: "X" })).rejects.toThrow(/not in your library/);
   await expect(as(ANNA, `update library set owner_id = '${BEN}'`)).rejects.toThrow(/permission denied/);
   expect(await as(BEN, `update profiles set library_visible = false where id = '${ANNA}' returning id`)).toEqual([]);
 });
 
-test("looked-up details can be completed but not changed", async () => {
+test("a later lookup fills gaps but changes nothing", async () => {
   await complete(ANNA, { title: "X", pages: 1, series: "Reihe", authors: ["Michael Ende"] });
   await complete(ANNA, { series: "Andere", authors: ["Y"] });
   expect(await as(ANNA, "select title, pages, series, authors from editions")).toEqual([
@@ -111,9 +114,19 @@ test("looked-up details can be completed but not changed", async () => {
   await expect(as(ANNA, "insert into editions (title, source) values ('X', 'lookup')")).rejects.toThrow(/permission denied/);
 });
 
+test("an owner can correct every detail, which ends a wrong series", async () => {
+  await complete(ANNA, { series: "Falsch", series_key: "OL1L" });
+  await correct(ANNA, { title: "Momo", pages: 304, series: "Falsch" });
+  const details = "select title, pages, series, series_key from editions";
+  expect(await as(ANNA, details)).toEqual([{ title: "Momo", pages: 304, series: "Falsch", series_key: "OL1L" }]);
+  await correct(ANNA, { title: "Momo!", pages: null, series: null });
+  expect(await as(ANNA, details)).toEqual([{ title: "Momo!", pages: null, series: null, series_key: "" }]);
+  await expect(as(null, "select correct_edition(null, '{}')")).rejects.toThrow(/permission denied/);
+});
+
 test("books typed in by hand can be corrected and vanish with their last owner", async () => {
   await add(BEN, { title: "Altes Buhc", source: "manual" });
-  await complete(BEN, { title: "Altes Buch", pages: 90 });
+  await correct(BEN, { title: "Altes Buch", pages: 90 });
   expect(await as(BEN, "select title, pages from editions")).toEqual([{ title: "Altes Buch", pages: 90 }]);
   await as(BEN, "delete from library");
   await as(ANNA, "delete from library");

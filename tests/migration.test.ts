@@ -43,6 +43,7 @@ test("moves existing books without losing anything", async () => {
     { who: "b", isbn: null, title: "Altes Buch", series: null, source: "manual", status: "unread", rating: null, note: "Altes Buch unread" },
   ]);
   await db.exec(readFileSync("supabase/003-series-and-price.sql", "utf8"));
+  await db.exec(readFileSync("supabase/004-correct-books.sql", "utf8"));
   const columns = `select table_name, column_name, data_type, column_default, is_nullable
     from information_schema.columns where table_schema = 'public' and table_name not like '%_v1'
     order by table_name, column_name`;
