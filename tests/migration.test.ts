@@ -16,7 +16,8 @@ async function emptyProject(): Promise<PGlite> {
   return db;
 }
 
-test("moves existing books without losing anything", async () => {
+// Starts two databases, which takes a while on GitHub.
+test("moves existing books without losing anything", { timeout: 30_000 }, async () => {
   const db = await emptyProject();
   await db.exec(`
     insert into auth.users (id) values ('${A}'), ('${B}');
