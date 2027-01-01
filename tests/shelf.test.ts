@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange } from "../src/shelf";
+import { arrange, isStack, seriesKey } from "../src/shelf";
 import type { Book } from "../src/types";
 
 const book = (title: string, more: Partial<Book> = {}): Book => ({
@@ -10,8 +10,15 @@ const book = (title: string, more: Partial<Book> = {}): Book => ({
 const view = (books: Book[], options: Partial<Parameters<typeof arrange>[1]>) =>
   arrange(books, { sort: "title", status: null, search: "", ...options }).map((g) => [
     g.heading,
-    ...g.books.map((b) => b.title),
+    ...g.items.map((item) => (isStack(item) ? { [item.series]: item.books.map((b) => b.title) } : item.title)),
   ]);
+
+const series = [
+  book("Zehn", { series: "Saat", series_number: "10", created_at: "2027-01-03" }),
+  book("Mitte", { created_at: "2027-01-02" }),
+  book("Zwei", { series: "Saat", series_number: "2" }),
+  book("Allein", { series: "Andere" }),
+];
 
 test("sorts titles without their article", () => {
   expect(view([book("Die Wand"), book("Ärger"), book("Der Besuch")], {})).toEqual([
@@ -19,18 +26,32 @@ test("sorts titles without their article", () => {
   ]);
 });
 
-test("groups by series in reading order, books without a series last", () => {
-  const books = [
-    book("Solo"),
-    book("Zehn", { series: "S", series_number: "10" }),
-    book("Zwei", { series: "S", series_number: "2" }),
-  ];
-  expect(view(books, { sort: "series" })).toEqual([["S", "Zwei", "Zehn"], ["Ohne Reihe", "Solo"]]);
+test("combines a series from two books on, in reading order", () => {
+  expect(view(series, {})).toEqual([[null, "Allein", "Mitte", { Saat: ["Zwei", "Zehn"] }]]);
+  // The newest volume decides where the series stands.
+  expect(view(series, { sort: "added" })).toEqual([[null, { Saat: ["Zwei", "Zehn"] }, "Mitte", "Allein"]]);
 });
 
-test("groups authors by last name", () => {
-  const books = [book("M", { authors: ["Anna Zweig"] }), book("N", { authors: ["Zoe Adler"] })];
-  expect(view(books, { sort: "author" }).map((g) => g[0])).toEqual(["Zoe Adler", "Anna Zweig"]);
+test("shows single books when searching or sorting by rating", () => {
+  expect(view(series, { search: "saat" })).toEqual([[null, "Zehn", "Zwei"]]);
+  expect(view(series, { sort: "rating" })[0]).toHaveLength(5);
+});
+
+test("recognises a series in different spellings", () => {
+  expect(seriesKey("Die Harry-Potter-Serie")).toBe(seriesKey("Harry Potter"));
+  expect(seriesKey("Throne of glass")).toBe(seriesKey("Throne of Glass"));
+  expect(seriesKey("Percy Jackson")).not.toBe(seriesKey("Percy Jackson erzählt"));
+  expect(seriesKey("Die Serie")).toBe("serie");
+});
+
+test("lists authors by last name with all their books", () => {
+  const books = [
+    book("M", { authors: ["Anna Zweig"] }),
+    book("N", { authors: ["Zoe Adler"] }),
+    book("B", { authors: ["Anna Zweig"] }),
+    book("Ohne"),
+  ];
+  expect(view(books, { sort: "author" })).toEqual([["Zoe Adler", "N"], ["Anna Zweig", "B", "M"], ["Ohne Autor", "Ohne"]]);
 });
 
 test("filters by status and every search word", () => {

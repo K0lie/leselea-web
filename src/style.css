@@ -110,7 +110,7 @@ input:not([type="checkbox"]), select, textarea {
 .chips button { flex: none; width: auto; min-height: 2.5rem; margin: 0; padding: 0.3rem 0.65rem; border-color: var(--line); font-size: 0.85rem; }
 .chips [aria-pressed="true"], .segments [aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 
-.books li > *, .people li > * { display: flex; gap: 0.9rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.books li > :not(.inside, .series), .people li > * { display: flex; gap: 0.9rem; padding: 0.8rem 0; border-bottom: 1px solid var(--line); text-decoration: none; }
 .people li > * { justify-content: space-between; padding: 1rem 0; }
 .about { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .stars { color: #8a6a00; letter-spacing: 0.05em; }
@@ -136,6 +136,19 @@ input:not([type="checkbox"]), select, textarea {
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 85%, 0 100%);
 }
 .cover.read::after { height: 104%; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 94%, 0 100%); }
+
+/* Series as spines on a shelf board */
+.series { min-height: 0; margin: 0; padding: 1rem 0 0.8rem; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; text-align: left; font-weight: 400; }
+.series strong { display: block; margin-top: 0.5rem; overflow-wrap: anywhere; }
+.spines { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 2px; border-bottom: 5px solid #b98a54; }
+.spine { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; height: 9.5rem; padding: 0.55rem 0 0.35rem; border-radius: 0.15rem 0.15rem 0 0; background: var(--spine); color: #fff; font-weight: 700; }
+.spine .name { max-height: 7.1rem; overflow: hidden; writing-mode: vertical-rl; font-size: 0.72rem; line-height: 1.2; max-width: 2.4em; hyphens: auto; }
+.spine .volume { font-size: 0.8rem; line-height: 1; }
+.spine.reading, .spine.read { padding-top: 1.1rem; }
+.spine.reading .name, .spine.read .name { max-height: 6.6rem; }
+.spine.reading::before, .spine.read::before { content: ""; position: absolute; top: 0; width: 0.55rem; height: 0.8rem; background: var(--yellow); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
+.spine.reading::before { height: 0.5rem; }
+.inside { padding-left: 1rem; border-left: 4px solid var(--line); }
 
 /* Book */
 .back { display: inline-block; padding: 0.5rem 0; margin-bottom: 0.5rem; }

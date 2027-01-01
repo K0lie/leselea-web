@@ -1,31 +1,61 @@
 import type { Book, Status } from "./types";
 
-export type SortKey = "added" | "title" | "author" | "series" | "rating";
+export type SortKey = "added" | "title" | "author" | "rating";
 
-export const SORT_LABELS: Record<SortKey, string> = {
-  added: "Zuletzt hinzugefügt",
-  title: "Titel",
-  author: "Autor",
-  series: "Reihe",
-  rating: "Bewertung",
-};
-
-export interface Group {
-  heading: string | null;
+/** Several books of one series, shown together as spines. */
+export interface Stack {
+  series: string;
   books: Book[];
 }
 
+export type Item = Book | Stack;
+
+export interface Group {
+  heading: string | null;
+  items: Item[];
+}
+
+export const isStack = (item: Item): item is Stack => "books" in item;
+
 const compare = new Intl.Collator("de", { numeric: true, sensitivity: "base" }).compare;
 
-const sortTitle = (title: string) => title.replace(/^(der|die|das|ein|eine|the|a|an)\s+/i, "");
-const byTitle = (a: Book, b: Book) => compare(sortTitle(a.title), sortTitle(b.title));
-const bySeriesOrder = (a: Book, b: Book) =>
+const withoutArticle = (title: string) => title.replace(/^(der|die|das|ein|eine|the|a|an)\s+/i, "");
+const byTitle = (a: Book, b: Book) => compare(withoutArticle(a.title), withoutArticle(b.title));
+const byVolume = (a: Book, b: Book) =>
   compare(a.series_number ?? "9999", b.series_number ?? "9999") || byTitle(a, b);
+
+/** Recognises one series in different spellings: "Die Harry-Potter-Serie", "Harry Potter". */
+export function seriesKey(series: string): string {
+  const words = withoutArticle(series).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const telling = words.filter((word) => !/^(serie|series|reihe|saga|trilogie|trilogy)$/.test(word));
+  return (telling.length ? telling : words).join(" ");
+}
 
 function lastNameFirst(name: string): string {
   const words = name.split(" ");
   return `${words.at(-1)} ${words.slice(0, -1).join(" ")}`;
 }
+
+/** Combines books of the same series as soon as there are two of them. */
+function stack(books: Book[]): Item[] {
+  const series = new Map<string, Book[]>();
+  for (const book of books) {
+    if (!book.series) continue;
+    const key = seriesKey(book.series);
+    series.set(key, [...(series.get(key) ?? []), book]);
+  }
+  const items: Item[] = books.filter((b) => !b.series || series.get(seriesKey(b.series))!.length < 2);
+  for (const members of series.values()) {
+    if (members.length < 2) continue;
+    members.sort(byVolume);
+    items.push({ series: members[0].series!, books: members });
+  }
+  return items;
+}
+
+const nameOf = (item: Item) => withoutArticle(isStack(item) ? item.series : item.title);
+const addedAt = (item: Item) =>
+  isStack(item) ? item.books.map((book) => book.created_at).sort().at(-1)! : item.created_at;
 
 /** Filters, sorts and groups a library for display. */
 export function arrange(
@@ -42,39 +72,33 @@ export function arrange(
   });
   if (!shown.length) return [];
 
+  // Someone searching wants to see the book itself, not the series it is in.
+  const combine = (some: Book[]): Item[] => (words.length ? [...some] : stack(some));
+  const byName = (a: Item, b: Item) => compare(nameOf(a), nameOf(b));
+
   switch (options.sort) {
     case "added":
-      return [{ heading: null, books: shown.sort((a, b) => b.created_at.localeCompare(a.created_at)) }];
+      return [
+        { heading: null, items: combine(shown).sort((a, b) => addedAt(b).localeCompare(addedAt(a))) },
+      ];
     case "title":
-      return [{ heading: null, books: shown.sort(byTitle) }];
+      return [{ heading: null, items: combine(shown).sort(byName) }];
     case "rating":
       return [
-        { heading: null, books: shown.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byTitle(a, b)) },
+        { heading: null, items: shown.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byTitle(a, b)) },
       ];
-    case "author":
-      return group(shown, (b) => b.authors[0] ?? null, "Ohne Autor", lastNameFirst, (a, b) =>
-        compare(a.series ?? "", b.series ?? "") || (a.series ? bySeriesOrder(a, b) : byTitle(a, b)),
-      );
-    case "series":
-      return group(shown, (b) => b.series, "Ohne Reihe", sortTitle, bySeriesOrder);
+    case "author": {
+      const authors = new Map<string, Book[]>();
+      for (const book of shown) {
+        const name = book.authors[0] ?? "";
+        authors.set(name, [...(authors.get(name) ?? []), book]);
+      }
+      return [...authors]
+        .sort(([a], [b]) => (!a ? 1 : !b ? -1 : compare(lastNameFirst(a), lastNameFirst(b))))
+        .map(([name, theirs]) => ({
+          heading: name || "Ohne Autor",
+          items: combine(theirs).sort(byName),
+        }));
+    }
   }
-}
-
-function group(
-  books: Book[],
-  nameOf: (book: Book) => string | null,
-  otherwise: string,
-  sortName: (name: string) => string,
-  order: (a: Book, b: Book) => number,
-): Group[] {
-  const groups = new Map<string | null, Book[]>();
-  for (const book of books) {
-    const name = nameOf(book);
-    groups.set(name, [...(groups.get(name) ?? []), book]);
-  }
-  return [...groups]
-    .sort(([a], [b]) =>
-      a === null ? 1 : b === null ? -1 : compare(sortName(a), sortName(b)),
-    )
-    .map(([name, members]) => ({ heading: name ?? otherwise, books: members.sort(order) }));
 }

@@ -1,10 +1,11 @@
 import { useState } from "preact/hooks";
-import { arrange, SORT_LABELS, type SortKey } from "../shelf";
+import { arrange, isStack, type SortKey, type Stack } from "../shelf";
 import { STATUS_LABELS, type Book, type Status } from "../types";
 import { Cover, LanguageTag, seriesText, Stars } from "../ui";
 import { waitingIsbns } from "../waiting";
 
 const SORT_KEY = "leselea.sort";
+const SORT_KEYS: SortKey[] = ["added", "title", "author", "rating"];
 
 export function ShelfPage({ books }: { books: Book[] }) {
   const waiting = waitingIsbns();
@@ -35,11 +36,16 @@ export function ShelfPage({ books }: { books: Book[] }) {
 
 export function Shelf({ books, linked = false }: { books: Book[]; linked?: boolean }) {
   const [sort, setSort] = useState<SortKey>(() => {
-    const saved = localStorage.getItem(SORT_KEY);
-    return saved && saved in SORT_LABELS ? (saved as SortKey) : "added";
+    const saved = localStorage.getItem(SORT_KEY) as SortKey;
+    return SORT_KEYS.includes(saved) ? saved : "added";
   });
+  const alphabetical = sort === "title" || sort === "author";
   const [status, setStatus] = useState<Status | null>(null);
   const [search, setSearch] = useState("");
+  const choose = (next: SortKey) => {
+    localStorage.setItem(SORT_KEY, next);
+    setSort(next);
+  };
   const groups = arrange(books, { sort, status, search });
 
   return (
@@ -54,17 +60,19 @@ export function Shelf({ books, linked = false }: { books: Book[]; linked?: boole
         />
         <select
           aria-label="Sortieren nach"
-          value={sort}
-          onChange={(event) => {
-            const next = event.currentTarget.value as SortKey;
-            localStorage.setItem(SORT_KEY, next);
-            setSort(next);
-          }}
+          value={alphabetical ? "title" : sort}
+          onChange={(event) => choose(event.currentTarget.value as SortKey)}
         >
-          {Object.entries(SORT_LABELS).map(([key, label]) => (
-            <option key={key} value={key}>{label}</option>
-          ))}
+          <option value="added">Zuletzt hinzugefügt</option>
+          <option value="title">Alphabetisch</option>
+          <option value="rating">Beste Bewertung</option>
         </select>
+        {alphabetical && (
+          <div class="segments" role="group" aria-label="Alphabetisch nach">
+            <button type="button" aria-pressed={sort === "title"} onClick={() => choose("title")}>Buchtitel</button>
+            <button type="button" aria-pressed={sort === "author"} onClick={() => choose("author")}>Autor</button>
+          </div>
+        )}
       </div>
       <div class="chips" role="group" aria-label="Nach Lesestatus filtern">
         <button type="button" aria-pressed={!status} onClick={() => setStatus(null)}>Alle</button>
@@ -79,15 +87,59 @@ export function Shelf({ books, linked = false }: { books: Book[]; linked?: boole
         <section key={group.heading ?? ""}>
           {group.heading && <h2>{group.heading}</h2>}
           <ul class="books">
-            {group.books.map((book) => (
-              <li key={book.id}>
-                {linked ? <a href={`#/buch/${book.id}`}><Row book={book} /></a> : <div><Row book={book} /></div>}
-              </li>
-            ))}
+            {group.items.map((item) =>
+              isStack(item) ? (
+                <SeriesItem key={`series ${item.series}`} stack={item} linked={linked} />
+              ) : (
+                <BookItem key={item.id} book={item} linked={linked} />
+              ),
+            )}
           </ul>
         </section>
       ))}
     </>
+  );
+}
+
+function BookItem({ book, linked }: { book: Book; linked: boolean }) {
+  return (
+    <li>
+      {linked ? <a href={`#/buch/${book.id}`}><Row book={book} /></a> : <div><Row book={book} /></div>}
+    </li>
+  );
+}
+
+const SPINE_COLORS = ["#0f1464", "#3f6e46", "#7a2e2b", "#6b4a00", "#4a3a78", "#1f5c70"];
+
+/** A series as book spines. Tapping it lists the books. */
+function SeriesItem({ stack, linked }: { stack: Stack; linked: boolean }) {
+  const [open, setOpen] = useState(false);
+  const hash = [...stack.series].reduce((sum, letter) => sum + letter.charCodeAt(0), 0);
+  return (
+    <li>
+      <button type="button" class="series" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span class="spines" aria-hidden="true" style={{ "--spine": SPINE_COLORS[hash % SPINE_COLORS.length] }}>
+          {stack.books.map((book) => (
+            <span
+              key={book.id}
+              class={`spine ${book.status}`}
+              // Thicker books get wider spines.
+              style={{ width: `${1.9 + Math.min(book.pages ?? 300, 1000) / 1000}rem` }}
+            >
+              <span class="name">{book.title}</span>
+              <span class="volume">{book.series_number}</span>
+            </span>
+          ))}
+        </span>
+        <strong>{stack.series}</strong>
+        <span class="hint">{stack.books.length} Bücher {open ? "ausblenden" : "anzeigen"}</span>
+      </button>
+      {open && (
+        <ul class="books inside">
+          {stack.books.map((book) => <BookItem key={book.id} book={book} linked={linked} />)}
+        </ul>
+      )}
+    </li>
   );
 }
 
