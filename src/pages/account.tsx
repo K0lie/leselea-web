@@ -22,6 +22,7 @@ export function AccountPage({ me, onChange }: { me: Profile; onChange: (me: Prof
   return (
     <>
       <h1>Konto</h1>
+      <a class="button" href="#/statistik">Statistik</a>
       <Switch
         label="Mein Regal den anderen zeigen"
         hint="Sie sehen dann Bücher, Lesestatus und Bewertungen. Notizen und Lesedaten bleiben immer privat."

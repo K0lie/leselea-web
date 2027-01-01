@@ -9,6 +9,7 @@ import { FriendsPage } from "./pages/friends";
 import { LoginPage } from "./pages/login";
 import { ScanPage } from "./pages/scan";
 import { ShelfPage } from "./pages/shelf";
+import { StatisticsPage } from "./pages/statistics";
 import type { Book, Profile } from "./types";
 import { Notice, problem, ShowPrice } from "./ui";
 
@@ -108,6 +109,8 @@ function Library({ userId }: { userId: string }) {
           <BookPage key={id} book={books.find((book) => book.id === id)} onChange={put} onDelete={remove} />
         ) : page === "freunde" ? (
           <FriendsPage key={id} friends={profiles.filter((p) => p.id !== userId)} openId={id} />
+        ) : page === "statistik" ? (
+          <StatisticsPage books={books} />
         ) : page === "konto" ? (
           <AccountPage
             me={me}
@@ -121,7 +124,7 @@ function Library({ userId }: { userId: string }) {
         <Tab href="#/" active={page === "" || page === "buch"}>Regal</Tab>
         <Tab href="#/scan" active={page === "scan" || page === "neu"}>Scannen</Tab>
         <Tab href="#/freunde" active={page === "freunde"}>Freunde</Tab>
-        <Tab href="#/konto" active={page === "konto"}>Konto</Tab>
+        <Tab href="#/konto" active={page === "konto" || page === "statistik"}>Konto</Tab>
       </nav>
     </ShowPrice.Provider>
   );
