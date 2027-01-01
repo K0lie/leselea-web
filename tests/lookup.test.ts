@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
-import { addSeries, mergeBooks, parseDnb, parseOpenLibrary, pickSeries } from "../src/lookup";
+import { expect, test, vi } from "vitest";
+import { addSeries, getOpenLibrary, mergeBooks, parseDnb, parseOpenLibrary, pickSeries } from "../src/lookup";
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/${name}`, "utf8");
 
@@ -110,4 +110,13 @@ test("finds the series through the original title", () => {
   });
   expect(addSeries(book, null).series_key).toBe("");
   expect(addSeries(book, undefined).series_key).toBeNull();
+});
+
+test("asks Open Library at most once per second", async () => {
+  const times: number[] = [];
+  vi.stubGlobal("fetch", async () => (times.push(Date.now()), new Response("{}")));
+  await Promise.all([1, 2, 3].map(() => getOpenLibrary("https://openlibrary.org/x")));
+  vi.unstubAllGlobals();
+  expect(times[1] - times[0]).toBeGreaterThanOrEqual(1000);
+  expect(times[2] - times[1]).toBeGreaterThanOrEqual(1000);
 });

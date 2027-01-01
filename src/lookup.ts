@@ -83,7 +83,7 @@ async function searchSeries(
   exactTitle?: string,
 ): Promise<WorkSeries | null> {
   const query = new URLSearchParams({ ...terms, fields: "title,series*", limit: "10" });
-  const response = await get(`https://openlibrary.org/search.json?${query}`);
+  const response = await getOpenLibrary(`https://openlibrary.org/search.json?${query}`);
   return pickSeries((await response.json()).docs ?? [], exactTitle);
 }
 
@@ -130,6 +130,16 @@ async function get(url: string): Promise<Response> {
   return response;
 }
 
+let nextTurn = 0;
+
+/** Open Library allows one request per second: openlibrary.org/developers/api */
+export async function getOpenLibrary(url: string): Promise<Response> {
+  const wait = Math.max(0, nextTurn - Date.now());
+  nextTurn = Date.now() + wait + 1100;
+  await new Promise((resolve) => setTimeout(resolve, wait));
+  return get(url);
+}
+
 /** The DNB also knows which book a translation is based on. */
 type DnbBook = BookData & { original_title: string | null };
 
@@ -147,7 +157,7 @@ async function fetchDnb(isbn: string): Promise<DnbBook | null> {
 
 async function fetchOpenLibrary(isbn: string): Promise<BookData | null> {
   const query = new URLSearchParams({ bibkeys: `ISBN:${isbn}`, format: "json", jscmd: "details" });
-  const response = await get(`https://openlibrary.org/api/books?${query}`);
+  const response = await getOpenLibrary(`https://openlibrary.org/api/books?${query}`);
   return parseOpenLibrary(await response.json(), isbn);
 }
 

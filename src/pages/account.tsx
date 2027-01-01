@@ -77,6 +77,11 @@ export function AccountPage({ me, onChange }: { me: Profile; onChange: (me: Prof
       </form>
 
       <button type="button" onClick={() => void supabase.auth.signOut({ scope: "local" })}>Abmelden</button>
+
+      <p class="hint">
+        Buchdaten: <a href="https://www.dnb.de">Deutsche Nationalbibliothek</a> und{" "}
+        <a href="https://openlibrary.org">Open Library</a>. Cover: Open Library.
+      </p>
     </>
   );
 }
