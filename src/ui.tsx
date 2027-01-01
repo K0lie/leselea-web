@@ -1,6 +1,9 @@
-import type { ComponentChildren } from "preact";
-import { useState } from "preact/hooks";
+import { createContext, type ComponentChildren } from "preact";
+import { useContext, useState } from "preact/hooks";
 import { STATUS_LABELS, type Book, type BookData, type Status } from "./types";
+
+/** Whether this person wants to see prices, set on the account page. */
+export const ShowPrice = createContext(false);
 
 export function Notice({ children }: { children: ComponentChildren }) {
   return <div class="notice" role="status">{children}</div>;
@@ -48,11 +51,12 @@ export function LanguageTag({ language }: { language: string | null }) {
 }
 
 export function BookFacts({ book }: { book: BookData }) {
+  const showPrice = useContext(ShowPrice);
   const facts = [
     book.publisher,
     book.published_year,
     book.pages && `${book.pages} Seiten`,
-    book.price_eur !== null &&
+    showPrice && book.price_eur !== null &&
       `Ladenpreis ${book.price_eur.toLocaleString("de-DE", { style: "currency", currency: "EUR" })}`,
     book.isbn && `ISBN ${book.isbn}`,
   ].filter(Boolean);

@@ -1,7 +1,7 @@
-import { useState } from "preact/hooks";
+import { useContext, useState } from "preact/hooks";
 import { checkBookBarcode } from "../isbn";
 import type { BookData } from "../types";
-import { LANGUAGES, problem } from "../ui";
+import { LANGUAGES, problem, ShowPrice } from "../ui";
 
 /** The shared details of a book. With `gapsOnly`, known details are locked. */
 export function BookForm(props: {
@@ -13,6 +13,7 @@ export function BookForm(props: {
   onCancel: () => void;
 }) {
   const { book } = props;
+  const showPrice = useContext(ShowPrice);
   const locked = (value: unknown) => Boolean(props.gapsOnly && value);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +42,8 @@ export function BookForm(props: {
         published_year: number("published_year"),
         pages: number("pages"),
         language: text("language"),
-        price_eur: number("price_eur"),
+        price_eur: showPrice ? number("price_eur") : book.price_eur,
+        series_key: book.series_key,
         cover_url: book.cover_url,
       });
     } catch (cause) {
@@ -92,10 +94,12 @@ export function BookForm(props: {
             )}
           </select>
         </label>
-        <label>
-          Preis in Euro
-          <input name="price_eur" type="number" inputMode="decimal" min={0} max={99999} step="0.01" defaultValue={book.price_eur ?? ""} disabled={locked(book.price_eur)} />
-        </label>
+        {showPrice && (
+          <label>
+            Preis in Euro
+            <input name="price_eur" type="number" inputMode="decimal" min={0} max={99999} step="0.01" defaultValue={book.price_eur ?? ""} disabled={locked(book.price_eur)} />
+          </label>
+        )}
       </div>
       {!book.isbn && props.askIsbn && (
         <label>ISBN, falls vorhanden<input name="isbn" inputMode="numeric" /></label>

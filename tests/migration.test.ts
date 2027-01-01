@@ -5,13 +5,20 @@ import { expect, test } from "vitest";
 const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
 
-test("moves existing books without losing anything", async () => {
+async function emptyProject(): Promise<PGlite> {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role; create schema auth;
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql as $$ select null::uuid $$;
     grant usage on schema auth, public to authenticated;
+  `);
+  return db;
+}
+
+test("moves existing books without losing anything", async () => {
+  const db = await emptyProject();
+  await db.exec(`
     insert into auth.users (id) values ('${A}'), ('${B}');
   `);
   await db.exec(readFileSync("tests/fixtures/schema-v1.sql", "utf8"));
@@ -35,6 +42,18 @@ test("moves existing books without losing anything", async () => {
     { who: "b", isbn: "9780143127741", title: "Momo", series: "Reihe", source: "lookup", status: "reading", rating: 2, note: null },
     { who: "b", isbn: null, title: "Altes Buch", series: null, source: "manual", status: "unread", rating: null, note: "Altes Buch unread" },
   ]);
+  await db.exec(readFileSync("supabase/003-series-and-price.sql", "utf8"));
+  const columns = `select table_name, column_name, data_type, column_default, is_nullable
+    from information_schema.columns where table_schema = 'public' and table_name not like '%_v1'
+    order by table_name, column_name`;
+  const functions = `select proname, regexp_replace(prosrc, '\\s+', ' ', 'g') as body, proacl::text
+    from pg_proc where pronamespace = 'public'::regnamespace order by proname`;
+  const fresh = await emptyProject();
+  await fresh.exec(readFileSync("supabase/schema.sql", "utf8"));
+  // An upgraded project ends up the same as a new one.
+  expect((await db.query(columns)).rows).toEqual((await fresh.query(columns)).rows);
+  expect((await db.query(functions)).rows).toEqual((await fresh.query(functions)).rows);
+
   expect((await db.query("select count(*)::int as n from books_v1")).rows).toEqual([{ n: 4 }]);
   await db.exec("set role authenticated");
   await expect(db.query("select * from books_v1")).rejects.toThrow(/permission denied/);

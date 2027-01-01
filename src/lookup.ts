@@ -15,6 +15,7 @@ export function emptyBook(isbn: string | null): BookData {
     authors: [],
     series: null,
     series_number: null,
+    series_key: null,
     publisher: null,
     published_year: null,
     pages: null,
@@ -26,14 +27,81 @@ export function emptyBook(isbn: string | null): BookData {
 
 /** Asks the German National Library and Open Library about a book. */
 export async function lookupBook(isbn: string): Promise<LookupResult> {
-  const [dnb, openLibrary] = await Promise.allSettled([fetchDnb(isbn), fetchOpenLibrary(isbn)]);
+  const [dnb, openLibrary, byIsbn] = await Promise.allSettled([
+    fetchDnb(isbn),
+    fetchOpenLibrary(isbn),
+    searchSeries({ q: `isbn:${isbn}` }),
+  ]);
   const primary = dnb.status === "fulfilled" ? dnb.value : null;
   const secondary = openLibrary.status === "fulfilled" ? openLibrary.value : null;
   const book = mergeBooks(primary, secondary);
-  if (book) return { kind: "found", book };
+  if (book) {
+    const first = byIsbn.status === "fulfilled" ? byIsbn.value : undefined;
+    return { kind: "found", book: addSeries(book, first || (await seriesByOriginal(primary, first))) };
+  }
   // "Not found" is only certain when both databases answered.
   const bothAnswered = dnb.status === "fulfilled" && openLibrary.status === "fulfilled";
   return { kind: bothAnswered ? "not-found" : "unavailable" };
+}
+
+export interface WorkSeries {
+  key: string;
+  name: string;
+  position: string | null;
+}
+
+/** `null` means looked up without a result, `undefined` that the lookup failed. */
+type SeriesAnswer = WorkSeries | null | undefined;
+
+/** Keeps the name from the edition's own language, and adds what is missing. */
+export function addSeries(book: BookData, found: SeriesAnswer): BookData {
+  if (!found) return { ...book, series_key: found === null ? "" : null };
+  return {
+    ...book,
+    series: book.series ?? found.name,
+    series_number: book.series_number ?? found.position,
+    series_key: found.key,
+  };
+}
+
+/** Translations are often missing at Open Library, but the original is known. */
+async function seriesByOriginal(
+  book: DnbBook | null,
+  byIsbn: SeriesAnswer,
+): Promise<SeriesAnswer> {
+  if (!book?.original_title || !book.authors[0]) return byIsbn;
+  const author = book.authors[0].split(" ").at(-1)!;
+  try {
+    return await searchSeries({ title: book.original_title, author }, book.original_title);
+  } catch {
+    return undefined;
+  }
+}
+
+async function searchSeries(
+  terms: Record<string, string>,
+  exactTitle?: string,
+): Promise<WorkSeries | null> {
+  const query = new URLSearchParams({ ...terms, fields: "title,series*", limit: "10" });
+  const response = await get(`https://openlibrary.org/search.json?${query}`);
+  return pickSeries((await response.json()).docs ?? [], exactTitle);
+}
+
+interface SearchHit {
+  title: string;
+  series_key?: string[];
+  series_name?: string[];
+  series_position?: string[];
+}
+
+export function pickSeries(hits: SearchHit[], exactTitle?: string): WorkSeries | null {
+  const plain = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const hit = hits.find(
+    (h) => h.series_key?.[0] && h.series_name?.[0] && (!exactTitle || plain(h.title) === plain(exactTitle)),
+  );
+  return hit
+    ? { key: hit.series_key![0], name: hit.series_name![0], position: hit.series_position?.[0] || null }
+    : null;
 }
 
 /** Takes each detail from the first source that has it. */
@@ -46,6 +114,7 @@ export function mergeBooks(a: BookData | null, b: BookData | null): BookData | n
     // Name and number must come from the same source to fit together.
     series: a.series ?? b.series,
     series_number: a.series ? a.series_number : b.series_number,
+    series_key: a.series_key ?? b.series_key,
     publisher: a.publisher ?? b.publisher,
     published_year: a.published_year ?? b.published_year,
     pages: a.pages ?? b.pages,
@@ -61,7 +130,10 @@ async function get(url: string): Promise<Response> {
   return response;
 }
 
-async function fetchDnb(isbn: string): Promise<BookData | null> {
+/** The DNB also knows which book a translation is based on. */
+type DnbBook = BookData & { original_title: string | null };
+
+async function fetchDnb(isbn: string): Promise<DnbBook | null> {
   const query = new URLSearchParams({
     version: "1.1",
     operation: "searchRetrieve",
@@ -99,7 +171,7 @@ function firstNumber(text: string | null, pattern = /\d+/): number | null {
   return match ? Number(match[0]) : null;
 }
 
-export function parseDnb(xml: string, isbn: string): BookData | null {
+export function parseDnb(xml: string, isbn: string): DnbBook | null {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
   if (doc.querySelector("parsererror")) throw new Error("Unreadable answer from the DNB");
   const records = [...doc.getElementsByTagNameNS(MARC, "record")];
@@ -127,6 +199,7 @@ export function parseDnb(xml: string, isbn: string): BookData | null {
     ),
     language: fields(record, "041").map((f) => sub(f, "a")).find(Boolean) ?? null,
     price_eur: germanPrice(fields(record, "020").map((f) => sub(f, "c"))),
+    original_title: fields(record, "240").map((f) => sub(f, "a")).find(Boolean) ?? null,
   };
 }
 

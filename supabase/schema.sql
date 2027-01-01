@@ -8,7 +8,8 @@ create type public.reading_status as enum ('unread', 'reading', 'read');
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text not null check (char_length(display_name) between 1 and 40),
-  library_visible boolean not null default false
+  library_visible boolean not null default false,
+  show_price boolean not null default false
 );
 
 -- Each account gets a profile, hidden until its owner shares it.
@@ -32,7 +33,7 @@ select id, 'Neu dabei' from auth.users;
 
 alter table public.profiles enable row level security;
 revoke all on public.profiles from anon, authenticated;
-grant select, update (display_name, library_visible) on public.profiles to authenticated;
+grant select, update (display_name, library_visible, show_price) on public.profiles to authenticated;
 
 create policy "members see each other's names" on public.profiles
   for select to authenticated using (true);
@@ -49,6 +50,8 @@ create table public.editions (
   authors text[] not null default '{}',
   series text,
   series_number text,
+  -- Open Library's id of the series, the same in every language. Empty: looked up, none found.
+  series_key text,
   publisher text,
   published_year smallint check (published_year between 1000 and 2200),
   pages integer check (pages > 0),
@@ -131,9 +134,9 @@ declare
   v_entry uuid;
 begin
   if auth.uid() is null then raise exception 'Not logged in'; end if;
-  insert into public.editions (isbn, title, authors, series, series_number, publisher,
+  insert into public.editions (isbn, title, authors, series, series_number, series_key, publisher,
     published_year, pages, language, price_eur, cover_url, source)
-  values (v.isbn, v.title, coalesce(v.authors, '{}'), v.series, v.series_number, v.publisher,
+  values (v.isbn, v.title, coalesce(v.authors, '{}'), v.series, v.series_number, v.series_key, v.publisher,
     v.published_year, v.pages, v.language, v.price_eur, v.cover_url, v.source)
   on conflict (isbn) do nothing
   returning id into v_edition;
@@ -170,6 +173,7 @@ begin
       authors = case when e.authors = '{}' then coalesce(v.authors, '{}') else e.authors end,
       series = coalesce(e.series, v.series),
       series_number = coalesce(e.series_number, v.series_number),
+      series_key = coalesce(e.series_key, v.series_key),
       publisher = coalesce(e.publisher, v.publisher),
       published_year = coalesce(e.published_year, v.published_year),
       pages = coalesce(e.pages, v.pages),

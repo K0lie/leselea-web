@@ -22,27 +22,25 @@ export function AccountPage({ me, onChange }: { me: Profile; onChange: (me: Prof
   return (
     <>
       <h1>Konto</h1>
-      <label class="switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={me.library_visible}
-          onChange={(event) => {
-            const box = event.currentTarget;
-            const visible = box.checked;
-            // Shows the saved state again until the database has confirmed.
-            box.checked = me.library_visible;
-            void change(
-              { library_visible: visible },
-              visible ? "Dein Regal ist jetzt für die anderen sichtbar." : "Dein Regal ist jetzt verborgen.",
-            );
-          }}
-        />
-        <span>
-          <strong>Mein Regal den anderen zeigen</strong>
-          <span class="hint">Sie sehen dann Bücher, Lesestatus und Bewertungen. Notizen bleiben immer privat.</span>
-        </span>
-      </label>
+      <Switch
+        label="Mein Regal den anderen zeigen"
+        hint="Sie sehen dann Bücher, Lesestatus und Bewertungen. Notizen und Lesedaten bleiben immer privat."
+        checked={me.library_visible}
+        onChange={(visible) =>
+          void change(
+            { library_visible: visible },
+            visible ? "Dein Regal ist jetzt für die anderen sichtbar." : "Dein Regal ist jetzt verborgen.",
+          )
+        }
+      />
+      <Switch
+        label="Buchpreise anzeigen"
+        hint="Deutscher Ladenpreis zum Zeitpunkt der Erfassung, soweit bekannt."
+        checked={me.show_price}
+        onChange={(show) =>
+          void change({ show_price: show }, show ? "Preise werden angezeigt." : "Preise sind ausgeblendet.")
+        }
+      />
       <p role="status">{message}</p>
 
       <form
@@ -80,5 +78,32 @@ export function AccountPage({ me, onChange }: { me: Profile; onChange: (me: Prof
 
       <button type="button" onClick={() => void supabase.auth.signOut({ scope: "local" })}>Abmelden</button>
     </>
+  );
+}
+
+function Switch(props: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label class="switch">
+      <input
+        type="checkbox"
+        role="switch"
+        checked={props.checked}
+        onChange={(event) => {
+          const wanted = event.currentTarget.checked;
+          // Shows the saved state again until the database has confirmed.
+          event.currentTarget.checked = props.checked;
+          props.onChange(wanted);
+        }}
+      />
+      <span>
+        <strong>{props.label}</strong>
+        <span class="hint">{props.hint}</span>
+      </span>
+    </label>
   );
 }

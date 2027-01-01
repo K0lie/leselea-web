@@ -93,7 +93,7 @@ input:not([type="checkbox"]), select, textarea {
 .pair.even { grid-template-columns: 1fr 1fr; }
 .pair > * { min-width: 0; }
 
-.switch { display: flex; gap: 0.9rem; align-items: flex-start; padding: 1rem; border-radius: 0.6rem; background: var(--soft); }
+.switch { margin-top: 0.75rem; display: flex; gap: 0.9rem; align-items: flex-start; padding: 1rem; border-radius: 0.6rem; background: var(--soft); }
 .switch input { flex: none; width: 1.5rem; height: 1.5rem; margin: 0.1rem 0 0; accent-color: var(--green); }
 .switch .hint { display: block; font-weight: 400; }
 

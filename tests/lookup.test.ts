@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { mergeBooks, parseDnb, parseOpenLibrary } from "../src/lookup";
+import { addSeries, mergeBooks, parseDnb, parseOpenLibrary, pickSeries } from "../src/lookup";
 
 const fixture = (name: string) => readFileSync(`tests/fixtures/${name}`, "utf8");
 
@@ -12,6 +12,8 @@ test("reads a real DNB record with its series", () => {
     authors: ["J. K. Rowling"],
     series: "Die Harry-Potter-Serie",
     series_number: null,
+    series_key: null,
+    original_title: null,
     publisher: "Carlsen",
     published_year: 2018,
     pages: 334,
@@ -88,4 +90,24 @@ test("tells a real series from a publisher's imprint", () => {
   expect(series("Skandar und der letzte Widerstand", "Skandar", "5")).toBe("Skandar");
   expect(series("Helle Barden", "Goldmann", "48687")).toBeNull();
   expect(series("Die staubsaugende Schreckschraube", "Piper Fantasy")).toBeNull();
+});
+
+test("finds the series through the original title", () => {
+  const hits = [
+    { title: "Dune Complete Series, 6 Books" },
+    { title: "Dune", series_key: ["OL331367L"], series_name: ["Dune"], series_position: ["1"] },
+    { title: "Heretics of Dune", series_key: ["OL331367L"], series_name: ["Dune"], series_position: ["5"] },
+  ];
+  const found = pickSeries(hits, "Heretics of dune");
+  expect(found).toEqual({ key: "OL331367L", name: "Dune", position: "5" });
+  expect(pickSeries(hits, "Der Wüstenplanet")).toBeNull();
+
+  const book = parseDnb(fixture("dnb-harry-potter.xml"), "9783551557414")!;
+  expect(addSeries(book, found)).toMatchObject({
+    series: "Die Harry-Potter-Serie",
+    series_number: "5",
+    series_key: "OL331367L",
+  });
+  expect(addSeries(book, null).series_key).toBe("");
+  expect(addSeries(book, undefined).series_key).toBeNull();
 });

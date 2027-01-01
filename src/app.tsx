@@ -10,7 +10,7 @@ import { LoginPage } from "./pages/login";
 import { ScanPage } from "./pages/scan";
 import { ShelfPage } from "./pages/shelf";
 import type { Book, Profile } from "./types";
-import { Notice, problem } from "./ui";
+import { Notice, problem, ShowPrice } from "./ui";
 
 function useRoute(): string[] {
   const read = () => location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
@@ -60,10 +60,10 @@ function Library({ userId }: { userId: string }) {
 
   useEffect(() => void load(), [load]);
 
-  // Books from before the shared table have no language or price yet.
+  // Books added by an earlier version lack details that are looked up today.
   const loaded = books !== null;
   useEffect(() => {
-    const incomplete = (books ?? []).filter((b) => b.isbn && b.source === "lookup" && !b.language);
+    const incomplete = (books ?? []).filter((b) => b.isbn && b.source === "lookup" && (!b.language || b.series_key === null));
     void (async () => {
       for (const book of incomplete) {
         try {
@@ -98,7 +98,7 @@ function Library({ userId }: { userId: string }) {
 
   const [page = "", id = ""] = route;
   return (
-    <>
+    <ShowPrice.Provider value={me.show_price}>
       <main>
         {page === "scan" ? (
           <ScanPage />
@@ -123,7 +123,7 @@ function Library({ userId }: { userId: string }) {
         <Tab href="#/freunde" active={page === "freunde"}>Freunde</Tab>
         <Tab href="#/konto" active={page === "konto"}>Konto</Tab>
       </nav>
-    </>
+    </ShowPrice.Provider>
   );
 }
 

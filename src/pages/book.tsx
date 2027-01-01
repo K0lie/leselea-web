@@ -1,7 +1,7 @@
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { completeEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
 import type { Book, PrivateDetails } from "../types";
-import { BookFacts, Cover, LanguageTag, problem, RatingInput, seriesText, StatusInput } from "../ui";
+import { BookFacts, Cover, LanguageTag, problem, RatingInput, seriesText, ShowPrice, StatusInput } from "../ui";
 import { BookForm } from "./form";
 
 export function BookPage(props: {
@@ -13,6 +13,7 @@ export function BookPage(props: {
   const [mode, setMode] = useState<"view" | "dates" | "details" | "delete">("view");
   const [error, setError] = useState("");
   const [mine, setMine] = useState<PrivateDetails | null>(null);
+  const showPrice = useContext(ShowPrice);
 
   useEffect(() => {
     if (book) fetchPrivate(book.id).then(setMine, (cause) => setError(problem(cause)));
@@ -65,7 +66,7 @@ export function BookPage(props: {
 
   const hasGaps =
     !book.authors.length || !book.series || !book.series_number || !book.publisher ||
-    !book.published_year || !book.pages || !book.language || book.price_eur === null;
+    !book.published_year || !book.pages || !book.language || (showPrice && book.price_eur === null);
 
   return (
     <>

@@ -3,7 +3,7 @@ import { arrange, isStack, seriesKey } from "../src/shelf";
 import type { Book } from "../src/types";
 
 const book = (title: string, more: Partial<Book> = {}): Book => ({
-  id: title, edition_id: title, source: "lookup", isbn: null, title, authors: [], series: null, series_number: null,
+  id: title, edition_id: title, source: "lookup", isbn: null, title, authors: [], series: null, series_number: null, series_key: null,
   publisher: null, published_year: null, pages: null, language: null, price_eur: null, cover_url: null, status: "unread",
   rating: null, created_at: "2027-01-01", ...more,
 });
@@ -59,4 +59,16 @@ test("filters by status and every search word", () => {
   expect(view(books, { search: "ende momo" })).toEqual([[null, "Momo"]]);
   expect(view(books, { status: "unread" })).toEqual([[null, "Jim Knopf"]]);
   expect(view(books, { search: "xyz" })).toEqual([]);
+});
+
+test("unites a series across languages and spellings", () => {
+  const dune = [
+    book("Dune Messiah", { series: "Dune", series_number: "2", series_key: "OL1L" }),
+    book("Der Wüstenplanet", { series: "Wüstenplanet-Saga", series_number: "1", series_key: "OL1L" }),
+    book("Die Ketzer", { series: "Wüstenplanet-Saga", series_number: "5", series_key: "" }),
+    book("Anderes", { series: "Anderes", series_key: "" }),
+  ];
+  expect(view(dune, {})).toEqual([
+    [null, "Anderes", { "Wüstenplanet-Saga": ["Der Wüstenplanet", "Dune Messiah", "Die Ketzer"] }],
+  ]);
 });

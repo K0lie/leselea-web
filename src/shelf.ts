@@ -36,21 +36,39 @@ function lastNameFirst(name: string): string {
   return `${words.at(-1)} ${words.slice(0, -1).join(" ")}`;
 }
 
-/** Combines books of the same series as soon as there are two of them. */
+/**
+ * Combines books of the same series as soon as there are two of them. Books
+ * belong together if they share the series' id or its name, so a German and an
+ * English volume meet even though their series are named differently.
+ */
 function stack(books: Book[]): Item[] {
-  const series = new Map<string, Book[]>();
+  let groups: { marks: Set<string>; books: Book[] }[] = [];
+  const items: Item[] = [];
   for (const book of books) {
-    if (!book.series) continue;
-    const key = seriesKey(book.series);
-    series.set(key, [...(series.get(key) ?? []), book]);
+    if (!book.series) {
+      items.push(book);
+      continue;
+    }
+    const joined = { marks: new Set([`name ${seriesKey(book.series)}`]), books: [book] };
+    if (book.series_key) joined.marks.add(`id ${book.series_key}`);
+    const separate = groups.filter((group) => {
+      if (![...group.marks].some((mark) => joined.marks.has(mark))) return true;
+      group.marks.forEach((mark) => joined.marks.add(mark));
+      joined.books.push(...group.books);
+      return false;
+    });
+    groups = [...separate, joined];
   }
-  const items: Item[] = books.filter((b) => !b.series || series.get(seriesKey(b.series))!.length < 2);
-  for (const members of series.values()) {
-    if (members.length < 2) continue;
-    members.sort(byVolume);
-    items.push({ series: members[0].series!, books: members });
+  for (const { books: members } of groups) {
+    if (members.length < 2) items.push(...members);
+    else items.push({ series: commonName(members.sort(byVolume)), books: members });
   }
   return items;
+}
+
+function commonName(books: Book[]): string {
+  const count = (name: string) => books.filter((book) => book.series === name).length;
+  return books.map((book) => book.series!).reduce((best, name) => (count(name) > count(best) ? name : best));
 }
 
 const nameOf = (item: Item) => withoutArticle(isStack(item) ? item.series : item.title);

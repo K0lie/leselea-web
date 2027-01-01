@@ -13,6 +13,8 @@ export interface BookData {
   authors: string[];
   series: string | null;
   series_number: string | null;
+  /** Same for a series in every language. Empty: looked up, none found. */
+  series_key: string | null;
   publisher: string | null;
   published_year: number | null;
   pages: number | null;
@@ -45,4 +47,5 @@ export interface Profile {
   id: string;
   display_name: string;
   library_visible: boolean;
+  show_price: boolean;
 }
