@@ -181,5 +181,5 @@ dialog::backdrop { background: rgb(15 20 100 / 45%); }
 .frame { position: absolute; inset: 35% 10%; border: 3px solid var(--yellow); border-radius: 0.6rem; }
 
 .login { padding-top: 10vh; max-width: 24rem; }
-.login img { display: block; margin: 0 auto; }
+.login img { display: block; margin: 0 auto 1rem; border-radius: 22%; }
 .login h1 { text-align: center; }
