@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { correctEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
 import type { Book, PrivateDetails } from "../types";
 import { BookFacts, Cover, LanguageTag, Menu, problem, RatingInput, seriesText, StatusInput } from "../ui";
@@ -10,7 +10,8 @@ export function BookPage(props: {
   onDelete: (id: string) => void;
 }) {
   const { book } = props;
-  const [mode, setMode] = useState<"view" | "dates" | "details" | "delete">("view");
+  const [mode, setMode] = useState<"view" | "dates" | "details">("view");
+  const question = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState("");
   const [mine, setMine] = useState<PrivateDetails | null>(null);
 
@@ -102,27 +103,26 @@ export function BookPage(props: {
       {mine && readingTime(mine) && <p>{readingTime(mine)}</p>}
       {mine && <Note bookId={book.id} initial={mine.note} onSaved={(note) => setMine((now) => now && { ...now, note })} />}
       <BookFacts book={book} />
-      {mode === "delete" ? (
-        <div class="callout">
-          <p>„{book.title}“ mit Bewertung, Lesedaten und Notiz aus deinem Regal löschen? Das lässt sich nicht rückgängig machen.</p>
-          <button
-            type="button"
-            class="danger"
-            onClick={() =>
-              void attempt(async () => {
-                await removeFromLibrary(book.id);
-                props.onDelete(book.id);
-                location.replace("#/");
-              })
-            }
-          >
-            Buch löschen
-          </button>
-          <button type="button" onClick={view}>Behalten</button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setMode("delete")}>Aus dem Regal löschen</button>
-      )}
+      <button type="button" onClick={() => question.current?.showModal()}>Aus dem Regal löschen</button>
+      <dialog ref={question} aria-labelledby="question">
+        <h2 id="question">Buch wirklich löschen?</h2>
+        <p>„{book.title}“ verschwindet mit Bewertung, Lesedaten und Notiz aus deinem Regal. Das lässt sich nicht rückgängig machen.</p>
+        <button type="button" autofocus onClick={() => question.current?.close()}>Behalten</button>
+        <button
+          type="button"
+          class="danger"
+          onClick={() => {
+            question.current?.close();
+            void attempt(async () => {
+              await removeFromLibrary(book.id);
+              props.onDelete(book.id);
+              location.replace("#/");
+            });
+          }}
+        >
+          Endgültig löschen
+        </button>
+      </dialog>
     </>
   );
 }
