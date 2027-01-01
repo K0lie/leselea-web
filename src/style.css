@@ -71,6 +71,7 @@ button, .button {
 .primary { background: var(--navy); color: #fff; }
 .danger { background: var(--red); border-color: var(--red); color: #fff; }
 button:disabled { opacity: 0.6; }
+input:disabled, select:disabled { background: var(--soft) !important; color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; }
 
 form { margin: 1.5rem 0; }
 label { display: block; margin-top: 0.9rem; font-weight: 600; }

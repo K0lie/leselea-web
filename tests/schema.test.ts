@@ -114,13 +114,16 @@ test("a later lookup fills gaps but changes nothing", async () => {
   await expect(as(ANNA, "insert into editions (title, source) values ('X', 'lookup')")).rejects.toThrow(/permission denied/);
 });
 
-test("an owner can correct every detail, which ends a wrong series", async () => {
-  await complete(ANNA, { series: "Falsch", series_key: "OL1L" });
-  await correct(ANNA, { title: "Momo", pages: 304, series: "Falsch" });
-  const details = "select title, pages, series, series_key from editions";
-  expect(await as(ANNA, details)).toEqual([{ title: "Momo", pages: 304, series: "Falsch", series_key: "OL1L" }]);
-  await correct(ANNA, { title: "Momo!", pages: null, series: null });
-  expect(await as(ANNA, details)).toEqual([{ title: "Momo!", pages: null, series: null, series_key: "" }]);
+test("details from the ISBN stay fixed, added ones can be changed again", async () => {
+  const details = "select title, pages, series, series_key, authors, member_fields from editions";
+  await complete(ANNA, { series: "Reihe", series_key: "OL1L" });
+  await correct(ANNA, { title: "X", pages: 1, series: null, authors: ["Michael Ende"] });
+  const fixed = { title: "Momo", pages: 300, series: "Reihe", series_key: "OL1L" };
+  expect(await as(ANNA, details)).toEqual([{ ...fixed, authors: ["Michael Ende"], member_fields: ["authors"] }]);
+  await correct(ANNA, { authors: ["M. Ende"] });
+  expect(await as(ANNA, details)).toEqual([{ ...fixed, authors: ["M. Ende"], member_fields: ["authors"] }]);
+  await correct(ANNA, { authors: [] });
+  expect(await as(ANNA, details)).toEqual([{ ...fixed, authors: [], member_fields: [] }]);
   await expect(as(null, "select correct_edition(null, '{}')")).rejects.toThrow(/permission denied/);
 });
 

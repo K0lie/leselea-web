@@ -31,6 +31,8 @@ export interface Book extends BookData {
   id: string;
   edition_id: string;
   source: Source;
+  /** The details members filled in themselves. Everything else came from the ISBN. */
+  member_fields: string[];
   status: Status;
   rating: number | null;
   created_at: string;

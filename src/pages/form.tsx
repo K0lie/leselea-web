@@ -3,16 +3,24 @@ import { checkBookBarcode } from "../isbn";
 import type { BookData } from "../types";
 import { LANGUAGES, problem, ShowPrice } from "../ui";
 
-/** The shared details of a book. */
+export const FIELDS = [
+  "title", "authors", "series", "series_number", "publisher",
+  "published_year", "pages", "language", "price_eur",
+] as const;
+export type Field = (typeof FIELDS)[number];
+
+/** The shared details of a book. Locked ones are shown but cannot be changed. */
 export function BookForm(props: {
   book: BookData;
   action: string;
+  locked?: Field[];
   askIsbn?: boolean;
   onSave: (book: BookData) => Promise<void>;
   onCancel: () => void;
 }) {
   const { book } = props;
   const showPrice = useContext(ShowPrice);
+  const locked = (field: Field) => props.locked?.includes(field) ?? false;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -30,8 +38,7 @@ export function BookForm(props: {
     setBusy(true);
     setError("");
     try {
-      await props.onSave({
-        isbn,
+      const typed = {
         title: text("title") ?? book.title,
         authors: (text("authors") ?? "").split(",").map((name) => name.trim()).filter(Boolean),
         series: text("series"),
@@ -41,9 +48,10 @@ export function BookForm(props: {
         pages: number("pages"),
         language: text("language"),
         price_eur: showPrice ? number("price_eur") : book.price_eur,
-        series_key: book.series_key,
-        cover_url: book.cover_url,
-      });
+      };
+      // Browsers leave locked fields out of the form.
+      const kept = Object.fromEntries(FIELDS.filter(locked).map((field) => [field, book[field]]));
+      await props.onSave({ ...book, ...typed, ...kept, isbn });
     } catch (cause) {
       setError(problem(cause));
       setBusy(false);
@@ -55,34 +63,34 @@ export function BookForm(props: {
       {/* The browser refuses a title of spaces only. */}
       <label>
         Titel
-        <input name="title" required pattern=".*\S.*" maxLength={500} defaultValue={book.title} />
+        <input name="title" required pattern=".*\S.*" maxLength={500} defaultValue={book.title} disabled={locked("title")} />
       </label>
       <label>
         Autoren, mit Komma getrennt
-        <input name="authors" defaultValue={book.authors.join(", ")} />
+        <input name="authors" defaultValue={book.authors.join(", ")} disabled={locked("authors")} />
       </label>
       <div class="pair">
-        <label>Reihe<input name="series" defaultValue={book.series ?? ""} /></label>
+        <label>Reihe<input name="series" defaultValue={book.series ?? ""} disabled={locked("series")} /></label>
         <label>
           Band
-          <input name="series_number" defaultValue={book.series_number ?? ""} />
+          <input name="series_number" defaultValue={book.series_number ?? ""} disabled={locked("series_number")} />
         </label>
       </div>
-      <label>Verlag<input name="publisher" defaultValue={book.publisher ?? ""} /></label>
+      <label>Verlag<input name="publisher" defaultValue={book.publisher ?? ""} disabled={locked("publisher")} /></label>
       <div class="pair even">
         <label>
           Jahr
-          <input name="published_year" type="number" inputMode="numeric" min={1000} max={2200} defaultValue={book.published_year ?? ""} />
+          <input name="published_year" type="number" inputMode="numeric" min={1000} max={2200} defaultValue={book.published_year ?? ""} disabled={locked("published_year")} />
         </label>
         <label>
           Seiten
-          <input name="pages" type="number" inputMode="numeric" min={1} max={100000} defaultValue={book.pages ?? ""} />
+          <input name="pages" type="number" inputMode="numeric" min={1} max={100000} defaultValue={book.pages ?? ""} disabled={locked("pages")} />
         </label>
       </div>
       <div class="pair even">
         <label>
           Sprache
-          <select name="language" defaultValue={book.language ?? ""}>
+          <select name="language" defaultValue={book.language ?? ""} disabled={locked("language")}>
             <option value="">Unbekannt</option>
             {Object.entries(LANGUAGES).map(([code, { name }]) => (
               <option key={code} value={code} selected={code === book.language}>{name}</option>
@@ -95,7 +103,7 @@ export function BookForm(props: {
         {showPrice && (
           <label>
             Preis in Euro
-            <input name="price_eur" type="number" inputMode="decimal" min={0} max={99999} step="0.01" defaultValue={book.price_eur ?? ""} />
+            <input name="price_eur" type="number" inputMode="decimal" min={0} max={99999} step="0.01" defaultValue={book.price_eur ?? ""} disabled={locked("price_eur")} />
           </label>
         )}
       </div>

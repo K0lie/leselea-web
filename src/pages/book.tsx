@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { correctEdition, fetchPrivate, removeFromLibrary, savePrivate, updateEntry } from "../api";
 import type { Book, PrivateDetails } from "../types";
 import { BookFacts, Cover, LanguageTag, Menu, problem, RatingInput, seriesText, StatusInput } from "../ui";
-import { BookForm } from "./form";
+import { BookForm, FIELDS } from "./form";
 
 export function BookPage(props: {
   book: Book | undefined;
@@ -42,14 +42,25 @@ export function BookPage(props: {
 
   const view = () => setMode("view");
 
+  // Only gaps and what members filled in themselves can be changed.
+  const locked = book.source === "manual" ? [] : FIELDS.filter((field) => {
+    const value = book[field];
+    const known = Array.isArray(value) ? value.length > 0 : value !== null;
+    return known && !book.member_fields?.includes(field);
+  });
+
   if (mode === "details") {
     return (
       <>
-        <h1>Buchdaten bearbeiten</h1>
-        <p class="hint">Änderungen gelten für alle, die dieses Buch im Regal haben.</p>
+        <h1>Buchdaten ergänzen</h1>
+        <p class="hint">
+          {locked.length > 0 && "Graue Felder stammen aus der ISBN und sind fest. "}
+          Deine Ergänzungen gelten für alle, die dieses Buch im Regal haben.
+        </p>
         <BookForm
           book={book}
           action="Buchdaten speichern"
+          locked={locked}
           onSave={async (data) => {
             props.onChange(await correctEdition(book, data));
             view();
@@ -85,7 +96,7 @@ export function BookPage(props: {
         <Menu
           items={[
             { label: "Lesedaten bearbeiten", onSelect: () => setMode("dates"), disabled: !mine },
-            { label: "Buchdaten bearbeiten", onSelect: () => setMode("details") },
+            { label: "Buchdaten ergänzen", onSelect: () => setMode("details") },
           ]}
         />
       </div>

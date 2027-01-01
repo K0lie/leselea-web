@@ -3,7 +3,7 @@ import { arrange, isStack, seriesKey } from "../src/shelf";
 import type { Book } from "../src/types";
 
 const book = (title: string, more: Partial<Book> = {}): Book => ({
-  id: title, edition_id: title, source: "lookup", isbn: null, title, authors: [], series: null, series_number: null, series_key: null,
+  id: title, edition_id: title, source: "lookup", isbn: null, title, authors: [], series: null, series_number: null, series_key: null, member_fields: [],
   publisher: null, published_year: null, pages: null, language: null, price_eur: null, cover_url: null, status: "unread",
   rating: null, created_at: "2027-01-01", ...more,
 });
